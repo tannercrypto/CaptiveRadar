@@ -1,0 +1,675 @@
+import { useState, useEffect } from "react";
+
+// ── SEARCH DEFINITIONS ────────────────────────────────────────────────────────
+// Each search has TWO versions:
+// 1. google: X-ray search via Google (site:linkedin.com/in)
+// 2. linkedin: Native LinkedIn search bar string (paste directly into linkedin.com/search/results/people)
+
+const SEARCHES = [
+  {
+    id: 1,
+    label: "State Farm · California",
+    priority: "T1",
+    carrier: "State Farm",
+    state: "CA",
+    color: "#ff4d4d",
+    pain: "Emergency rate hikes + 70K non-renewals. Agents watching books disappear with zero alternatives.",
+    // Google X-ray — searches profile pages for these terms
+    google: `site:linkedin.com/in "State Farm" ("insurance agent" OR "exclusive agent") "California" -intitle:"jobs" -intitle:"hiring"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22State+Farm%22+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22California%22+-intitle%3A%22jobs%22`,
+    // LinkedIn native — paste into linkedin.com/search/results/people/ title field
+    linkedin: `"State Farm Agent" OR "State Farm Insurance Agent" OR "Exclusive Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22State+Farm+Agent%22+OR+%22State+Farm+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: California · Current company: State Farm",
+  },
+  {
+    id: 2,
+    label: "Farmers · Florida",
+    priority: "T1",
+    carrier: "Farmers",
+    state: "FL",
+    color: "#ff4d4d",
+    pain: "Farmers fully exited FL. These agents have NO carrier. Most desperate targets in the market.",
+    google: `site:linkedin.com/in "Farmers" ("insurance agent" OR "farmers agent") "Florida" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22Farmers%22+(%22insurance+agent%22+OR+%22farmers+agent%22)+%22Florida%22+-intitle%3A%22jobs%22`,
+    linkedin: `"Farmers Agent" OR "Farmers Insurance Agent" OR "Exclusive Agent" Farmers`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22Farmers+Agent%22+OR+%22Farmers+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Florida · Current company: Farmers Insurance",
+  },
+  {
+    id: 3,
+    label: "State Farm · Texas",
+    priority: "T1",
+    carrier: "State Farm",
+    state: "TX",
+    color: "#ff4d4d",
+    pain: "248 PCS members already winning in TX. Massive market, rate pressure everywhere.",
+    google: `site:linkedin.com/in "State Farm" ("insurance agent" OR "exclusive agent") "Texas" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22State+Farm%22+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22Texas%22+-intitle%3A%22jobs%22`,
+    linkedin: `"State Farm Agent" OR "State Farm Insurance Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22State+Farm+Agent%22+OR+%22State+Farm+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Texas · Current company: State Farm",
+  },
+  {
+    id: 4,
+    label: "Allstate · California",
+    priority: "T1",
+    carrier: "Allstate",
+    state: "CA",
+    color: "#ff4d4d",
+    pain: "Allstate slashed commissions 23% new / 10% renewal AND now competes directly against agents online.",
+    google: `site:linkedin.com/in "Allstate" ("exclusive agent" OR "allstate agent") "California" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22Allstate%22+(%22exclusive+agent%22+OR+%22allstate+agent%22)+%22California%22+-intitle%3A%22jobs%22`,
+    linkedin: `"Allstate Agent" OR "Allstate Exclusive Agent" OR "Exclusive Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22Allstate+Agent%22+OR+%22Allstate+Exclusive+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: California · Current company: Allstate",
+  },
+  {
+    id: 5,
+    label: "Allstate · Texas",
+    priority: "T2",
+    carrier: "Allstate",
+    state: "TX",
+    color: "#f4a84a",
+    pain: "Allstate direct-to-consumer eating agent business. Agent sales dropped 8% company-wide.",
+    google: `site:linkedin.com/in "Allstate" ("exclusive agent" OR "allstate agent") "Texas" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22Allstate%22+(%22exclusive+agent%22+OR+%22allstate+agent%22)+%22Texas%22+-intitle%3A%22jobs%22`,
+    linkedin: `"Allstate Agent" OR "Allstate Exclusive Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22Allstate+Agent%22+OR+%22Allstate+Exclusive+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Texas · Current company: Allstate",
+  },
+  {
+    id: 6,
+    label: "State Farm · Washington",
+    priority: "T2",
+    carrier: "State Farm",
+    state: "WA",
+    color: "#f4a84a",
+    pain: "46 PCS members already in WA proving the model. Strong IA conversion momentum.",
+    google: `site:linkedin.com/in "State Farm" ("insurance agent" OR "exclusive agent") "Washington" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22State+Farm%22+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22Washington%22+-intitle%3A%22jobs%22`,
+    linkedin: `"State Farm Agent" OR "State Farm Insurance Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22State+Farm+Agent%22+OR+%22State+Farm+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Washington State · Current company: State Farm",
+  },
+  {
+    id: 7,
+    label: "American Family · Washington",
+    priority: "T2",
+    carrier: "American Family",
+    state: "WA",
+    color: "#f4a84a",
+    pain: "AmFam Connect sold at Costco directly undercuts captive agents' own rates.",
+    google: `site:linkedin.com/in ("American Family" OR "AmFam") ("insurance agent" OR "exclusive agent") "Washington" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+(%22American+Family%22+OR+%22AmFam%22)+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22Washington%22+-intitle%3A%22jobs%22`,
+    linkedin: `"American Family Agent" OR "AmFam Agent" OR "American Family Insurance Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22American+Family+Agent%22+OR+%22AmFam+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Washington State · Current company: American Family Insurance",
+  },
+  {
+    id: 8,
+    label: "Farmers · California",
+    priority: "T2",
+    carrier: "Farmers",
+    state: "CA",
+    color: "#f4a84a",
+    pain: "Farmers just removed CA writing cap — agents nervous. Hit them while uncertainty is high.",
+    google: `site:linkedin.com/in "Farmers" ("insurance agent" OR "farmers agent") "California" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22Farmers%22+(%22insurance+agent%22+OR+%22farmers+agent%22)+%22California%22+-intitle%3A%22jobs%22`,
+    linkedin: `"Farmers Agent" OR "Farmers Insurance Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22Farmers+Agent%22+OR+%22Farmers+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: California · Current company: Farmers Insurance",
+  },
+  {
+    id: 9,
+    label: "Nationwide · Georgia",
+    priority: "T2",
+    carrier: "Nationwide",
+    state: "GA",
+    color: "#f4a84a",
+    pain: "Nationwide consolidating agencies. Smaller agents being squeezed out systematically.",
+    google: `site:linkedin.com/in "Nationwide" ("insurance agent" OR "exclusive agent") "Georgia" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22Nationwide%22+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22Georgia%22+-intitle%3A%22jobs%22`,
+    linkedin: `"Nationwide Agent" OR "Nationwide Insurance Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22Nationwide+Agent%22+OR+%22Nationwide+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Georgia · Current company: Nationwide",
+  },
+  {
+    id: 10,
+    label: "State Farm · Idaho",
+    priority: "T2",
+    carrier: "State Farm",
+    state: "ID",
+    color: "#f4a84a",
+    pain: "PCS HQ state. Deepest carrier relationships. 23 members already. Easy pitch.",
+    google: `site:linkedin.com/in "State Farm" ("insurance agent" OR "exclusive agent") "Idaho" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22State+Farm%22+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22Idaho%22+-intitle%3A%22jobs%22`,
+    linkedin: `"State Farm Agent" OR "State Farm Insurance Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22State+Farm+Agent%22+OR+%22State+Farm+Insurance+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Idaho · Current company: State Farm",
+  },
+  {
+    id: 11,
+    label: "Liberty Mutual · Nevada",
+    priority: "T3",
+    carrier: "Liberty Mutual",
+    state: "NV",
+    color: "#4af4b4",
+    pain: "Production pressure increasing. Vegas market rate volatility frustrating agents.",
+    google: `site:linkedin.com/in "Liberty Mutual" ("insurance agent" OR "sales agent") "Nevada" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+%22Liberty+Mutual%22+(%22insurance+agent%22+OR+%22sales+agent%22)+%22Nevada%22+-intitle%3A%22jobs%22`,
+    linkedin: `"Liberty Mutual Agent" OR "Liberty Mutual Sales Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22Liberty+Mutual+Agent%22+OR+%22Liberty+Mutual+Sales+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Nevada · Current company: Liberty Mutual",
+  },
+  {
+    id: 12,
+    label: "American Family · Colorado",
+    priority: "T3",
+    carrier: "American Family",
+    state: "CO",
+    color: "#4af4b4",
+    pain: "Wildfire risk eroding captive books. Agents need carrier alternatives desperately.",
+    google: `site:linkedin.com/in ("American Family" OR "AmFam") ("insurance agent" OR "exclusive agent") "Colorado" -intitle:"jobs"`,
+    googleUrl: `https://www.google.com/search?q=site%3Alinkedin.com%2Fin+(%22American+Family%22+OR+%22AmFam%22)+(%22insurance+agent%22+OR+%22exclusive+agent%22)+%22Colorado%22+-intitle%3A%22jobs%22`,
+    linkedin: `"American Family Agent" OR "AmFam Agent"`,
+    linkedinUrl: `https://www.linkedin.com/search/results/people/?keywords=%22American+Family+Agent%22+OR+%22AmFam+Agent%22&origin=GLOBAL_SEARCH_HEADER`,
+    linkedinFilters: "Location: Colorado · Current company: American Family Insurance",
+  },
+];
+
+const NEWS_SEARCHES = [
+  { label: "State Farm agents", url: "https://www.google.com/search?q=%22State+Farm%22+%22agent%22+insurance+news&tbm=nws&tbs=qdr:w" },
+  { label: "Farmers Insurance agents", url: "https://www.google.com/search?q=%22Farmers+Insurance%22+%22agent%22+news&tbm=nws&tbs=qdr:w" },
+  { label: "Allstate agents", url: "https://www.google.com/search?q=%22Allstate%22+%22agent%22+insurance+news&tbm=nws&tbs=qdr:w" },
+  { label: "Captive → Independent", url: "https://www.google.com/search?q=%22captive+agent%22+%22independent%22+insurance&tbm=nws&tbs=qdr:w" },
+  { label: "Insurance rate hikes", url: "https://www.google.com/search?q=insurance+%22rate+increase%22+%22agent%22&tbm=nws&tbs=qdr:w" },
+  { label: "PCS Pacific Crest", url: "https://www.google.com/search?q=%22Pacific+Crest+Services%22+insurance&tbm=nws&tbs=qdr:m" },
+];
+
+const PIPELINE_STAGES = ["New Lead", "Contacted", "Conversation", "Pro Forma Sent", "Signed"];
+
+async function callClaude(system, user) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, system, messages: [{ role: "user", content: user }] }),
+  });
+  const d = await res.json();
+  return d.content[0].text;
+}
+
+function LeadCard({ lead, stage, onStageChange, onRemove, onOutreach, onProForma }) {
+  return (
+    <div style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 10, padding: "16px 18px", position: "relative" }}>
+      <button onClick={() => onRemove(lead.id)} style={{ position: "absolute", top: 10, right: 10, background: "none", border: "none", color: "#1d3a55", cursor: "pointer", fontSize: 14 }}>✕</button>
+      <div style={{ color: "#cce4ff", fontWeight: 700, fontSize: 14, fontFamily: "'Outfit',sans-serif", marginBottom: 3, paddingRight: 20 }}>{lead.name}</div>
+      <div style={{ color: "#2d4d6a", fontSize: 10, fontFamily: "'DM Mono',monospace", marginBottom: 10 }}>{lead.title} · {lead.location}</div>
+      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 8 }}>
+        {lead.carrier && <span style={{ background: "#0a1628", border: "1px solid #1a2a45", color: "#4a8af4", borderRadius: 4, padding: "2px 7px", fontSize: 10, fontFamily: "'DM Mono',monospace" }}>{lead.carrier}</span>}
+        {lead.state && <span style={{ background: "#0a1628", border: "1px solid #1a2a45", color: "#9a7af4", borderRadius: 4, padding: "2px 7px", fontSize: 10, fontFamily: "'DM Mono',monospace" }}>{lead.state}</span>}
+        {lead.linkedin && <a href={lead.linkedin} target="_blank" rel="noopener noreferrer" style={{ background: "#0a1628", border: "1px solid #1a3a6a", color: "#4a8af4", borderRadius: 4, padding: "2px 7px", fontSize: 10, fontFamily: "'DM Mono',monospace", textDecoration: "none" }}>in LinkedIn ↗</a>}
+      </div>
+      {lead.notes && <div style={{ color: "#3a5a7a", fontSize: 10, fontFamily: "'DM Mono',monospace", background: "#030810", borderRadius: 5, padding: "6px 9px", marginBottom: 10, lineHeight: 1.6, borderLeft: "2px solid #1a3a6a" }}>{lead.notes}</div>}
+      <select value={stage} onChange={e => onStageChange(lead.id, e.target.value)}
+        style={{ background: "#030810", border: "1px solid #0e1b2e", color: "#3a5a7a", borderRadius: 5, padding: "4px 8px", fontSize: 10, fontFamily: "'DM Mono',monospace", width: "100%", marginBottom: 8 }}>
+        {PIPELINE_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
+      </select>
+      <div style={{ display: "flex", gap: 6 }}>
+        <button onClick={() => onOutreach(lead)} style={{ flex: 1, background: "linear-gradient(135deg,#1a3af4,#2a5ad8)", border: "none", color: "#fff", borderRadius: 6, padding: "7px 0", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>✉ Outreach</button>
+        <button onClick={() => onProForma(lead)} style={{ flex: 1, background: "linear-gradient(135deg,#0a7a3a,#0a5a2a)", border: "none", color: "#fff", borderRadius: 6, padding: "7px 0", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>💰 Pro Forma</button>
+      </div>
+    </div>
+  );
+}
+
+function AIModal({ title, lead, prompt, system, onClose }) {
+  const [loading, setLoading] = useState(true);
+  const [text, setText] = useState("");
+  useEffect(() => {
+    callClaude(system, prompt).then(t => { setText(t); setLoading(false); }).catch(() => { setText("Error generating."); setLoading(false); });
+  }, []);
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "#000d", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div style={{ background: "#03060f", border: "1px solid #1a2a45", borderRadius: 14, padding: 24, maxWidth: 520, width: "100%", maxHeight: "80vh", overflowY: "auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <div style={{ color: "#cce4ff", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 16 }}>{title}</div>
+          <button onClick={onClose} style={{ background: "none", border: "none", color: "#2d4d6a", cursor: "pointer", fontSize: 18 }}>✕</button>
+        </div>
+        {loading
+          ? <div style={{ color: "#2d4d6a", fontFamily: "'DM Mono',monospace", fontSize: 12, textAlign: "center", padding: 28 }}>⚡ Generating...</div>
+          : <>
+            <textarea value={text} onChange={e => setText(e.target.value)}
+              style={{ width: "100%", background: "#060c1a", border: "1px solid #0e1b2e", color: "#7aaccc", borderRadius: 8, padding: 13, fontFamily: "'DM Mono',monospace", fontSize: 11, lineHeight: 1.9, resize: "vertical", minHeight: 160, boxSizing: "border-box" }} />
+            <div style={{ display: "flex", gap: 8, marginTop: 11 }}>
+              <button onClick={() => navigator.clipboard.writeText(text)} style={{ flex: 1, background: "linear-gradient(135deg,#1a3af4,#2a5ad8)", border: "none", color: "#fff", borderRadius: 8, padding: 10, cursor: "pointer", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 13 }}>Copy</button>
+              {lead?.linkedin && <a href={lead.linkedin} target="_blank" rel="noopener noreferrer" style={{ background: "#060c1a", border: "1px solid #1a2a45", color: "#4a8af4", borderRadius: 8, padding: "10px 14px", textDecoration: "none", fontFamily: "'DM Mono',monospace", fontSize: 11, display: "flex", alignItems: "center" }}>LinkedIn ↗</a>}
+            </div>
+          </>
+        }
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [activeTab, setActiveTab]       = useState("search");
+  const [searchMode, setSearchMode]     = useState("google"); // "google" | "linkedin"
+  const [filterPriority, setFilterP]    = useState("All");
+  const [filterCarrier, setFilterC]     = useState("All");
+  const [leads, setLeads]               = useState([]);
+  const [stages, setStages]             = useState({});
+  const [aiModal, setAiModal]           = useState(null);
+  const [showAddLead, setShowAddLead]   = useState(false);
+  const [newsBrief, setNewsBrief]       = useState("");
+  const [newsLoading, setNewsLoading]   = useState(false);
+  const [copied, setCopied]             = useState(null);
+  const [newLead, setNewLead]           = useState({ name: "", title: "", location: "", carrier: "", state: "", linkedin: "", notes: "" });
+
+  // Custom builder
+  const [cCarrier, setCCarrier] = useState("State Farm");
+  const [cState, setCState]     = useState("California");
+  const [cExtra, setCExtra]     = useState("");
+
+  const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+
+  const filtered = SEARCHES.filter(s => {
+    if (filterPriority !== "All" && s.priority !== filterPriority) return false;
+    if (filterCarrier !== "All" && s.carrier !== filterCarrier) return false;
+    return true;
+  });
+
+  const pipelineCounts = PIPELINE_STAGES.reduce((acc, s) => {
+    acc[s] = Object.values(stages).filter(v => v === s).length; return acc;
+  }, {});
+
+  function copyString(id, str) {
+    navigator.clipboard.writeText(str);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 2000);
+  }
+
+  function addLead() {
+    const lead = { ...newLead, id: Date.now().toString() };
+    setLeads(prev => [lead, ...prev]);
+    setStages(prev => ({ ...prev, [lead.id]: "New Lead" }));
+    setNewLead({ name: "", title: "", location: "", carrier: "", state: "", linkedin: "", notes: "" });
+    setShowAddLead(false);
+    setActiveTab("pipeline");
+  }
+
+  async function generateBrief() {
+    setNewsLoading(true);
+    try {
+      const text = await callClaude(
+        "You are a sharp insurance industry intelligence analyst. Write punchy, specific morning briefings for a P&C insurance recruiter. Use bullet points. Be direct and actionable.",
+        `Write a morning recruiting intel brief for ${today}. For each of these carriers — State Farm, Farmers Insurance, Allstate, American Family, Nationwide — give 2-3 specific bullet points on what's happening right now that makes their captive agents receptive to an independence conversation. Use what you know about the current insurance market (rate hikes, carrier exits, commission cuts, direct competition, layoffs). End with a "TOP 3 TARGETS TODAY" section recommending the best carrier + state combinations to search right now and why.`
+      );
+      setNewsBrief(text);
+    } catch { setNewsBrief("Error generating brief. Try again."); }
+    setNewsLoading(false);
+  }
+
+  const customGoogle = `site:linkedin.com/in "${cCarrier}" ("insurance agent" OR "exclusive agent") "${cState}"${cExtra ? ` "${cExtra}"` : ""} -intitle:"jobs"`;
+  const customLinkedIn = `"${cCarrier} Agent" OR "${cCarrier} Insurance Agent"`;
+  const customGoogleUrl = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/in "${cCarrier}" ("insurance agent" OR "exclusive agent") "${cState}"${cExtra ? ` "${cExtra}"` : ""} -intitle:"jobs"`)}`;
+  const customLinkedInUrl = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"${cCarrier} Agent" OR "${cCarrier} Insurance Agent"`)}`;
+
+  const CARRIERS = ["All", ...new Set(SEARCHES.map(s => s.carrier))];
+
+  return (
+    <>
+      <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+      {aiModal && <AIModal {...aiModal} onClose={() => setAiModal(null)} />}
+
+      <div style={{ background: "#020810", minHeight: "100vh", fontFamily: "'Outfit',sans-serif", color: "#cce4ff", paddingBottom: 60 }}>
+
+        {/* Header */}
+        <div style={{ background: "linear-gradient(180deg,#03060f,#020810)", borderBottom: "1px solid #0c1828", padding: "16px 24px 0" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#00ff87", boxShadow: "0 0 8px #00ff87" }} />
+                <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: -0.5 }}>CaptiveRadar</div>
+                <div style={{ background: "#060c1a", border: "1px solid #1a2a3a", color: "#2d4d6a", borderRadius: 4, padding: "1px 7px", fontSize: 9, fontFamily: "'DM Mono',monospace", letterSpacing: 1 }}>MORNING PORTAL</div>
+              </div>
+              <div style={{ fontSize: 9, color: "#1d3a55", fontFamily: "'DM Mono',monospace", marginTop: 2 }}>TANNER TOUSIGNANT · ALLIANCE DEVELOPMENT · PCS · {today.toUpperCase()}</div>
+            </div>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              {leads.length > 0 && [["LEADS", leads.length, "#4a8af4"], ["SIGNED", pipelineCounts["Signed"] || 0, "#00ff87"]].map(([l, v, c]) => (
+                <div key={l} style={{ textAlign: "center" }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: c, fontFamily: "'DM Mono',monospace" }}>{v}</div>
+                  <div style={{ fontSize: 8, color: "#1d3a55", fontFamily: "'DM Mono',monospace", letterSpacing: 1 }}>{l}</div>
+                </div>
+              ))}
+              <button onClick={() => { setShowAddLead(true); setActiveTab("pipeline"); }}
+                style={{ background: "linear-gradient(135deg,#1a3af4,#2a5ad8)", border: "none", color: "#fff", borderRadius: 7, padding: "7px 14px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 600 }}>
+                + Add Lead
+              </button>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 2 }}>
+            {[["search", "🔍 Search Strings"], ["news", "📡 Intel Brief"], ["pipeline", `📊 Pipeline${leads.length > 0 ? ` (${leads.length})` : ""}`], ["builder", "⚙ Custom Builder"]].map(([id, label]) => (
+              <button key={id} onClick={() => setActiveTab(id)}
+                style={{ background: activeTab === id ? "#091828" : "transparent", border: activeTab === id ? "1px solid #1a3a6a" : "1px solid transparent", borderBottom: "none", color: activeTab === id ? "#4a8af4" : "#1d3a55", borderRadius: "7px 7px 0 0", padding: "7px 16px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 11 }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ padding: "22px 24px 60px" }}>
+
+          {/* ── SEARCH STRINGS TAB ── */}
+          {activeTab === "search" && (
+            <>
+              {/* Mode toggle + filters */}
+              <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
+
+                {/* Google vs LinkedIn toggle */}
+                <div style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 8, padding: 3, display: "flex", gap: 2, marginRight: 8 }}>
+                  {[["google", "🔍 Google X-ray"], ["linkedin", "in LinkedIn Native"]].map(([m, label]) => (
+                    <button key={m} onClick={() => setSearchMode(m)}
+                      style={{ background: searchMode === m ? "#0a1628" : "transparent", border: searchMode === m ? "1px solid #2a5aaa" : "1px solid transparent", color: searchMode === m ? "#4a8af4" : "#2d4d6a", borderRadius: 6, padding: "5px 12px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Priority filters */}
+                {["All", "T1", "T2", "T3"].map(p => (
+                  <button key={p} onClick={() => setFilterP(p)}
+                    style={{ background: filterPriority === p ? "#091828" : "#060c1a", border: filterPriority === p ? "1px solid #2a5aaa" : "1px solid #0e1b2e", color: filterPriority === p ? "#4a8af4" : "#2d4d6a", borderRadius: 6, padding: "5px 11px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>
+                    {p === "All" ? "All Priorities" : p}
+                  </button>
+                ))}
+
+                {/* Carrier filters */}
+                {CARRIERS.map(c => (
+                  <button key={c} onClick={() => setFilterC(c)}
+                    style={{ background: filterCarrier === c ? "#091828" : "#060c1a", border: filterCarrier === c ? "1px solid #2a5aaa" : "1px solid #0e1b2e", color: filterCarrier === c ? "#4a8af4" : "#2d4d6a", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+
+              {/* Mode explanation */}
+              <div style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 8, padding: "10px 14px", marginBottom: 18, display: "flex", gap: 16, flexWrap: "wrap" }}>
+                {searchMode === "google" ? (
+                  <div style={{ color: "#2d4d6a", fontFamily: "'DM Mono',monospace", fontSize: 10, lineHeight: 1.7 }}>
+                    <span style={{ color: "#4a8af4", fontWeight: 600 }}>Google X-ray Mode:</span> Click "Open Search" to launch Google showing real LinkedIn profile pages. Paste the string into Google to refine. Best for finding profiles without a LinkedIn account.
+                  </div>
+                ) : (
+                  <div style={{ color: "#2d4d6a", fontFamily: "'DM Mono',monospace", fontSize: 10, lineHeight: 1.7 }}>
+                    <span style={{ color: "#4a8af4", fontWeight: 600 }}>LinkedIn Native Mode:</span> Copy the search string → go to LinkedIn → search People → paste in the search bar → use the filters shown below each card to narrow by location and current company.
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(340px,1fr))", gap: 12 }}>
+                {filtered.map(s => (
+                  <div key={s.id} style={{ background: "#060c1a", border: `1px solid ${s.color}20`, borderRadius: 10, padding: "18px 20px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+                      <div>
+                        <div style={{ color: "#cce4ff", fontWeight: 700, fontSize: 14, fontFamily: "'Outfit',sans-serif", marginBottom: 5 }}>{s.label}</div>
+                        <span style={{ background: `${s.color}15`, border: `1px solid ${s.color}30`, color: s.color, borderRadius: 4, padding: "1px 7px", fontSize: 9, fontFamily: "'DM Mono',monospace", letterSpacing: 1 }}>{s.priority}</span>
+                      </div>
+                    </div>
+
+                    {/* Pain point */}
+                    <div style={{ color: "#2d5080", fontSize: 10, fontFamily: "'DM Mono',monospace", background: "#030810", borderRadius: 5, padding: "7px 10px", marginBottom: 12, lineHeight: 1.6, borderLeft: `2px solid ${s.color}50` }}>
+                      ⚡ {s.pain}
+                    </div>
+
+                    {/* Search string */}
+                    <div style={{ background: "#030810", border: "1px solid #0e1b2e", borderRadius: 6, padding: "9px 11px", marginBottom: 12 }}>
+                      <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 8, letterSpacing: 1, marginBottom: 5 }}>
+                        {searchMode === "google" ? "GOOGLE X-RAY STRING" : "LINKEDIN SEARCH STRING"}
+                      </div>
+                      <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 10, color: "#4a8af4", lineHeight: 1.6, wordBreak: "break-word" }}>
+                        {searchMode === "google" ? s.google : s.linkedin}
+                      </div>
+                      {searchMode === "linkedin" && (
+                        <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, marginTop: 6, lineHeight: 1.5 }}>
+                          📍 Apply filters: {s.linkedinFilters}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div style={{ display: "flex", gap: 7 }}>
+                      <a href={searchMode === "google" ? s.googleUrl : s.linkedinUrl} target="_blank" rel="noopener noreferrer"
+                        style={{ flex: 1, background: "linear-gradient(135deg,#1a3af4,#2a5ad8)", color: "#fff", borderRadius: 7, padding: "9px", textDecoration: "none", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 11, textAlign: "center" }}>
+                        {searchMode === "google" ? "🔍 Open Google Search" : "in Open LinkedIn"}
+                      </a>
+                      <button onClick={() => copyString(s.id, searchMode === "google" ? s.google : s.linkedin)}
+                        style={{ background: copied === s.id ? "#0a2018" : "#030810", border: copied === s.id ? "1px solid #0a6a3a" : "1px solid #0e1b2e", color: copied === s.id ? "#4af4b4" : "#2d4d6a", borderRadius: 7, padding: "9px 12px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10, whiteSpace: "nowrap" }}>
+                        {copied === s.id ? "✓ Copied" : "Copy"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* News links */}
+              <div style={{ marginTop: 28 }}>
+                <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: 1, marginBottom: 12 }}>CARRIER NEWS · GOOGLE NEWS · LAST 7 DAYS</div>
+                <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                  {NEWS_SEARCHES.map((n, i) => (
+                    <a key={i} href={n.url} target="_blank" rel="noopener noreferrer"
+                      style={{ background: "#060c1a", border: "1px solid #0e1b2e", color: "#4a7aaa", borderRadius: 7, padding: "6px 13px", textDecoration: "none", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>
+                      📰 {n.label}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ── INTEL BRIEF TAB ── */}
+          {activeTab === "news" && (
+            <div style={{ maxWidth: 720 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <div style={{ color: "#cce4ff", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 20, marginBottom: 4 }}>Morning Intelligence Brief</div>
+                  <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>{today} · AI-generated · refresh daily</div>
+                </div>
+                <button onClick={generateBrief} disabled={newsLoading}
+                  style={{ background: newsLoading ? "#060c1a" : "linear-gradient(135deg,#1a3af4,#2a5ad8)", border: newsLoading ? "1px solid #0e1b2e" : "none", color: "#fff", borderRadius: 8, padding: "10px 20px", cursor: newsLoading ? "wait" : "pointer", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 13 }}>
+                  {newsLoading ? "⚡ Generating..." : "🧠 Generate Today's Brief"}
+                </button>
+              </div>
+
+              {newsBrief ? (
+                <div style={{ background: "#060c1a", border: "1px solid #1a2a45", borderRadius: 12, padding: 28, marginBottom: 24 }}>
+                  <pre style={{ fontFamily: "'DM Mono',monospace", fontSize: 12, color: "#7aaccc", lineHeight: 2, whiteSpace: "pre-wrap" }}>{newsBrief}</pre>
+                </div>
+              ) : (
+                <div style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 12, padding: "50px 40px", textAlign: "center", marginBottom: 24 }}>
+                  <div style={{ fontSize: 36, marginBottom: 14 }}>📡</div>
+                  <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 11, lineHeight: 2 }}>
+                    Hit "Generate Today's Brief" every morning before you start outreach.<br />
+                    Claude gives you a carrier-by-carrier breakdown of what's happening right now,<br />
+                    which agents are most likely to convert, and your top 3 search targets for the day.
+                  </div>
+                </div>
+              )}
+
+              <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: 1, marginBottom: 12 }}>PULL FRESH NEWS BY CARRIER</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(190px,1fr))", gap: 8 }}>
+                {NEWS_SEARCHES.map((n, i) => (
+                  <a key={i} href={n.url} target="_blank" rel="noopener noreferrer"
+                    style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 8, padding: "12px 14px", textDecoration: "none", display: "block" }}>
+                    <div style={{ color: "#4a8af4", fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 600, marginBottom: 3 }}>{n.label}</div>
+                    <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9 }}>Google News · Past 7 days →</div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── PIPELINE TAB ── */}
+          {activeTab === "pipeline" && (
+            <>
+              {showAddLead && (
+                <div style={{ background: "#060c1a", border: "1px solid #1a3a6a", borderRadius: 12, padding: 22, marginBottom: 20 }}>
+                  <div style={{ color: "#4a8af4", fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: 1, marginBottom: 14 }}>ADD LEAD FROM LINKEDIN</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+                    {[["Name *", "name", "John Smith"], ["Title", "title", "State Farm Agent"], ["Location", "location", "Irvine, CA"], ["Carrier", "carrier", "State Farm"], ["State", "state", "CA"], ["LinkedIn URL", "linkedin", "https://linkedin.com/in/..."]].map(([label, key, ph]) => (
+                      <div key={key}>
+                        <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, marginBottom: 4 }}>{label}</div>
+                        <input value={newLead[key]} onChange={e => setNewLead(p => ({ ...p, [key]: e.target.value }))} placeholder={ph}
+                          style={{ width: "100%", background: "#030810", border: "1px solid #0e1b2e", color: "#7aaccc", borderRadius: 6, padding: "7px 10px", fontFamily: "'DM Mono',monospace", fontSize: 11, boxSizing: "border-box" }} />
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, marginBottom: 4 }}>Notes — tenure, trigger signals, pain points</div>
+                    <textarea value={newLead.notes} onChange={e => setNewLead(p => ({ ...p, notes: e.target.value }))} placeholder="e.g. 3 years at SF, liked IA post, posted about losing renewals..."
+                      style={{ width: "100%", background: "#030810", border: "1px solid #0e1b2e", color: "#7aaccc", borderRadius: 6, padding: "7px 10px", fontFamily: "'DM Mono',monospace", fontSize: 11, resize: "vertical", minHeight: 64, boxSizing: "border-box" }} />
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={addLead} disabled={!newLead.name} style={{ background: "linear-gradient(135deg,#1a3af4,#2a5ad8)", border: "none", color: "#fff", borderRadius: 7, padding: "9px 20px", cursor: "pointer", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 13 }}>Add to Pipeline</button>
+                    <button onClick={() => setShowAddLead(false)} style={{ background: "#030810", border: "1px solid #0e1b2e", color: "#2d4d6a", borderRadius: 7, padding: "9px 14px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 11 }}>Cancel</button>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(130px,1fr))", gap: 9, marginBottom: 18 }}>
+                {PIPELINE_STAGES.map((s, i) => {
+                  const colors = ["#4a8af4", "#9a7af4", "#f4a84a", "#4af4b4", "#00ff87"];
+                  return (
+                    <div key={s} style={{ background: "#060c1a", border: `1px solid ${colors[i]}14`, borderRadius: 9, padding: "12px 14px" }}>
+                      <div style={{ color: colors[i], fontFamily: "'DM Mono',monospace", fontSize: 8, letterSpacing: 1, marginBottom: 3 }}>{s.toUpperCase()}</div>
+                      <div style={{ fontSize: 26, fontWeight: 800 }}>{pipelineCounts[s] || 0}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 10, padding: 16, marginBottom: 18 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                  <span style={{ color: "#5a8aaa", fontFamily: "'DM Mono',monospace", fontSize: 11 }}>Monthly Signed Goal</span>
+                  <span style={{ color: "#00ff87", fontFamily: "'DM Mono',monospace", fontSize: 11, fontWeight: 700 }}>{pipelineCounts["Signed"] || 0} / 10</span>
+                </div>
+                <div style={{ background: "#020810", borderRadius: 4, height: 6, overflow: "hidden", marginBottom: 5 }}>
+                  <div style={{ background: "linear-gradient(90deg,#1a3af4,#00ff87)", height: "100%", borderRadius: 4, width: `${Math.min(100, ((pipelineCounts["Signed"] || 0) / 10) * 100)}%`, transition: "width 0.5s" }} />
+                </div>
+                <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9 }}>MIN 2 · TARGET 10 · ECB potential ${((pipelineCounts["Signed"] || 0) * 5000).toLocaleString()}/mo</div>
+              </div>
+
+              {leads.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "40px 20px" }}>
+                  <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 11, lineHeight: 2 }}>
+                    No leads yet. Run a search → find an agent → click + Add Lead.
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(275px,1fr))", gap: 11 }}>
+                  {leads.map(lead => (
+                    <LeadCard key={lead.id} lead={lead} stage={stages[lead.id] || "New Lead"}
+                      onStageChange={(id, s) => setStages(p => ({ ...p, [id]: s }))}
+                      onRemove={id => setLeads(p => p.filter(l => l.id !== id))}
+                      onOutreach={lead => setAiModal({
+                        title: `✉️ Outreach — ${lead.name}`,
+                        lead,
+                        system: "Write short, human, non-salesy LinkedIn messages. Max 3 sentences. No emojis. Sound like a real person not a recruiter.",
+                        prompt: `Write a LinkedIn connection request from Tanner, Alliance Development Executive at Pacific Crest Services, to ${lead.name}, a ${lead.carrier || "captive"} agent in ${lead.location || lead.state || "their area"}. Notes: ${lead.notes || "captive agent"}. Under 3 sentences. End with a soft open question. No pitch.`,
+                      })}
+                      onProForma={lead => setAiModal({
+                        title: `💰 Pro Forma — ${lead.name}`,
+                        lead,
+                        system: "You know PCS contracts cold. Generate compelling pro formas. Plain text only.",
+                        prompt: `PCS pro forma for ${lead.name}, ${lead.carrier || "captive"} agent in ${lead.state || "their state"}. Notes: ${lead.notes || "producing well"}. PCS: 80% commissions new & renewal, ECB up to $5K/month for 24 months, $350/month fee, owns their book. Show Year 1 with ECB, Year 2 compounding renewals, Year 3, book equity. Under 250 words. One punchy closer.`,
+                      })}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── CUSTOM BUILDER TAB ── */}
+          {activeTab === "builder" && (
+            <div style={{ maxWidth: 580 }}>
+              <div style={{ color: "#cce4ff", fontFamily: "'Outfit',sans-serif", fontWeight: 700, fontSize: 20, marginBottom: 4 }}>Custom Search Builder</div>
+              <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 10, marginBottom: 22 }}>Build any carrier + state combination. Generates both Google X-ray and LinkedIn native strings.</div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 14 }}>
+                {[
+                  ["CARRIER", cCarrier, setCCarrier, ["State Farm", "Allstate", "Farmers", "American Family", "Nationwide", "Liberty Mutual", "Country Financial", "Erie Insurance", "AAA", "USAA"]],
+                  ["STATE", cState, setCState, ["California", "Texas", "Florida", "Washington", "Georgia", "Idaho", "Louisiana", "Arizona", "Nevada", "Colorado", "Oregon", "Utah", "Ohio", "Montana", "Indiana", "Tennessee"]],
+                ].map(([label, val, set, opts]) => (
+                  <div key={label} style={{ gridColumn: "span 1" }}>
+                    <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: 1, marginBottom: 5 }}>{label}</div>
+                    <select value={val} onChange={e => set(e.target.value)}
+                      style={{ width: "100%", background: "#060c1a", border: "1px solid #0e1b2e", color: "#7aaccc", borderRadius: 7, padding: "9px 10px", fontFamily: "'DM Mono',monospace", fontSize: 11, cursor: "pointer" }}>
+                      {opts.map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </div>
+                ))}
+                <div>
+                  <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: 1, marginBottom: 5 }}>EXTRA KEYWORD</div>
+                  <input value={cExtra} onChange={e => setCExtra(e.target.value)} placeholder="commercial, P&C..."
+                    style={{ width: "100%", background: "#060c1a", border: "1px solid #0e1b2e", color: "#7aaccc", borderRadius: 7, padding: "9px 10px", fontFamily: "'DM Mono',monospace", fontSize: 11, boxSizing: "border-box" }} />
+                </div>
+              </div>
+
+              {/* Google preview */}
+              <div style={{ background: "#030810", border: "1px solid #0e1b2e", borderRadius: 8, padding: "12px 14px", marginBottom: 10 }}>
+                <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 8, letterSpacing: 1, marginBottom: 5 }}>GOOGLE X-RAY</div>
+                <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 10, color: "#4a8af4", lineHeight: 1.7, wordBreak: "break-word" }}>{customGoogle}</div>
+                <div style={{ display: "flex", gap: 7, marginTop: 10 }}>
+                  <a href={customGoogleUrl} target="_blank" rel="noopener noreferrer"
+                    style={{ flex: 1, background: "linear-gradient(135deg,#1a3af4,#2a5ad8)", color: "#fff", borderRadius: 6, padding: "8px", textDecoration: "none", fontFamily: "'DM Mono',monospace", fontSize: 10, textAlign: "center" }}>
+                    🔍 Open Google
+                  </a>
+                  <button onClick={() => copyString("cg", customGoogle)}
+                    style={{ background: copied === "cg" ? "#0a2018" : "#060c1a", border: copied === "cg" ? "1px solid #0a6a3a" : "1px solid #0e1b2e", color: copied === "cg" ? "#4af4b4" : "#2d4d6a", borderRadius: 6, padding: "8px 12px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>
+                    {copied === "cg" ? "✓" : "Copy"}
+                  </button>
+                </div>
+              </div>
+
+              {/* LinkedIn preview */}
+              <div style={{ background: "#030810", border: "1px solid #0e1b2e", borderRadius: 8, padding: "12px 14px", marginBottom: 22 }}>
+                <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 8, letterSpacing: 1, marginBottom: 5 }}>LINKEDIN NATIVE</div>
+                <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 10, color: "#4a8af4", lineHeight: 1.7 }}>{customLinkedIn}</div>
+                <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, marginTop: 4 }}>📍 Apply LinkedIn filter: Location = {cState} · Current company = {cCarrier}</div>
+                <div style={{ display: "flex", gap: 7, marginTop: 10 }}>
+                  <a href={customLinkedInUrl} target="_blank" rel="noopener noreferrer"
+                    style={{ flex: 1, background: "#0a1a3a", border: "1px solid #1a3a6a", color: "#4a8af4", borderRadius: 6, padding: "8px", textDecoration: "none", fontFamily: "'DM Mono',monospace", fontSize: 10, textAlign: "center" }}>
+                    in Open LinkedIn
+                  </a>
+                  <button onClick={() => copyString("cl", customLinkedIn)}
+                    style={{ background: copied === "cl" ? "#0a2018" : "#060c1a", border: copied === "cl" ? "1px solid #0a6a3a" : "1px solid #0e1b2e", color: copied === "cl" ? "#4af4b4" : "#2d4d6a", borderRadius: 6, padding: "8px 12px", cursor: "pointer", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>
+                    {copied === "cl" ? "✓" : "Copy"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Pro tips */}
+              <div style={{ background: "#060c1a", border: "1px solid #0e1b2e", borderRadius: 10, padding: 18 }}>
+                <div style={{ color: "#1d3a55", fontFamily: "'DM Mono',monospace", fontSize: 9, letterSpacing: 1, marginBottom: 12 }}>PRO TIPS</div>
+                {[
+                  ["Tenure targeting", 'Add "2022" or "2023" to find agents who started those years — hits the 2-5 yr sweet spot'],
+                  ["Commercial agents", 'Add "commercial lines" to find P&C agents writing business — higher premium, better fit'],
+                  ["City precision", 'Replace the state with a city — "Orange County" or "Dallas" for hyper-local targeting'],
+                  ["Pain signals", 'Add "independent" to Google search — finds captive agents already researching the switch'],
+                  ["Exclude noise", 'Add -"team member" -"CSR" to remove non-agent staff from results'],
+                  ["LinkedIn tip", 'On LinkedIn, set "Current company" filter AFTER searching — narrows to active agents only'],
+                ].map(([t, d]) => (
+                  <div key={t} style={{ marginBottom: 9 }}>
+                    <span style={{ color: "#4a8af4", fontFamily: "'DM Mono',monospace", fontSize: 10, fontWeight: 600 }}>{t}: </span>
+                    <span style={{ color: "#2d4d6a", fontFamily: "'DM Mono',monospace", fontSize: 10 }}>{d}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+        </div>
+      </div>
+    </>
+  );
+}
